@@ -3,7 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Tải APK V2.747 Delta VNG — Vượt Link</title>
+    <title>Vượt Link Nhận File — APK V2.747 Delta VNG</title>
+
+    <!-- 🔽 Load Cloudflare Turnstile -->
+    <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
         body {
@@ -37,7 +41,35 @@
         }
         .file-info strong { color: #1e293b; display: block; margin-bottom: 4px; }
 
-        /* ===== NÚT VƯỢT LINK với ICON SVG ===== */
+        /* ===== KHUNG XÁC MINH TURNSTILE ===== */
+        .verify-box {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 14px;
+            margin-bottom: 16px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+        }
+        .verify-title {
+            font-size: 13px;
+            color: #64748b;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .verify-title svg {
+            width: 16px; height: 16px;
+            stroke: #16a34a;
+        }
+        .cf-turnstile { display: flex; justify-content: center; }
+
+        /* ===== NÚT VƯỢT LINK ===== */
         #bypassBtn {
             width: 100%;
             padding: 14px 18px;
@@ -46,9 +78,10 @@
             border: none;
             border-radius: 10px;
             font-size: 16px;
-            font-weight: 600;
+            font-weight: 700;
+            letter-spacing: 0.3px;
             cursor: pointer;
-            transition: transform 0.2s, box-shadow 0.2s;
+            transition: transform 0.2s, box-shadow 0.2s, opacity 0.2s;
             display: inline-flex;
             align-items: center;
             justify-content: center;
@@ -59,12 +92,10 @@
             transform: translateY(-2px);
             box-shadow: 0 10px 20px rgba(102,126,234,0.4);
         }
-        #bypassBtn:disabled { opacity: 0.75; cursor: not-allowed; }
+        #bypassBtn:disabled { opacity: 0.55; cursor: not-allowed; }
 
-        /* Icon SVG — dùng currentColor để tự khớp màu chữ nút */
         #bypassBtn .btn-icon {
-            width: 20px;
-            height: 20px;
+            width: 20px; height: 20px;
             flex-shrink: 0;
             stroke: currentColor;
             transition: transform 0.3s;
@@ -73,7 +104,6 @@
             transform: rotate(-15deg) scale(1.1);
         }
 
-        /* Icon spinner (dùng khi loading, thay cho SVG) */
         #bypassBtn .spinner {
             display: inline-block;
             width: 18px; height: 18px;
@@ -103,10 +133,6 @@
             font-weight: 600;
             margin-bottom: 10px;
             font-size: 14px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 6px;
         }
         .result-box a {
             display: inline-flex;
@@ -137,6 +163,25 @@
             font-size: 14px;
         }
         .note { font-size: 12px; color: #94a3b8; margin-top: 14px; }
+        .hint {
+            font-size: 12px;
+            color: #f59e0b;
+            margin-top: 8px;
+            min-height: 16px;
+        }
+
+        /* Badge hiển thị site_id nhỏ góc dưới */
+        .site-id-badge {
+            display: inline-block;
+            background: #eef2ff;
+            color: #4f46e5;
+            font-size: 11px;
+            font-family: monospace;
+            padding: 3px 8px;
+            border-radius: 6px;
+            margin-top: 10px;
+            border: 1px solid #c7d2fe;
+        }
     </style>
 </head>
 <body>
@@ -152,68 +197,180 @@
             Mediafire.com
         </div>
 
-        <!-- ===== NÚT VƯỢT LINK với ICON SVG ===== -->
-        <button id="bypassBtn">
-            <svg xmlns="http://www.w3.org/2000/svg"
-                 width="24" height="24" viewBox="0 0 24 24"
-                 fill="none" stroke="currentColor" stroke-width="2"
-                 stroke-linecap="round" stroke-linejoin="round"
-                 class="btn-icon">
-                <path d="M9 17H7A5 5 0 0 1 7 7h2"/>
-                <path d="M15 7h2a5 5 0 1 1 0 10h-2"/>
-                <line x1="8" x2="16" y1="12" y2="12"/>
-            </svg>
-            <span class="btn-text">Vượt Link Tải Ngay</span>
+        <!-- ===== KHUNG XÁC MINH TURNSTILE ===== -->
+        <div class="verify-box">
+            <div class="verify-title">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"
+                     fill="none" stroke="currentColor" stroke-width="2"
+                     stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                </svg>
+                Xác minh bảo mật
+            </div>
+            <div class="cf-turnstile"
+                 data-sitekey="0x4AAAAAAGgKXM3-Rq-yefKm"
+                 data-theme="light"
+                 data-callback="onTurnstileSuccess"
+                 data-expired-callback="onTurnstileExpired"
+                 data-error-callback="onTurnstileError">
+            </div>
+        </div>
+
+        <!-- ===== NÚT VƯỢT LINK ===== -->
+        <button id="bypassBtn" disabled>
+            <span class="btn-text">VUI LÒNG XÁC MINH</span>
         </button>
+
+        <div class="hint" id="hint"></div>
 
         <div id="result"></div>
         <p class="note">Link sẽ được tạo tự động qua LayMa.net</p>
+
+        <!-- Badge hiển thị site_id hiện tại -->
+        <div class="site-id-badge" id="siteIdBadge"></div>
     </div>
 
     <script>
-        const btn = document.getElementById('bypassBtn');
-        const btnText = btn.querySelector('.btn-text');
+        const btn       = document.getElementById('bypassBtn');
         const resultDiv = document.getElementById('result');
+        const hint      = document.getElementById('hint');
+        const badge     = document.getElementById('siteIdBadge');
 
-        // 🔗 LINK MEDIAFIRE CỦA BẠN
-        const ORIGIN_URL = "https://www.mediafire.com/file/irp2wwi6krcrlbx/V2.747_Delta_VNG_Login.apk/file?dkey=6lcr56xk9ul&r=12";
-
-        // 🔁 Link dự phòng (dùng khi API lỗi)
+        const ORIGIN_URL  = "https://www.mediafire.com/file/irp2wwi6krcrlbx/V2.747_Delta_VNG_Login.apk/file?dkey=6lcr56xk9ul&r=12";
         const LINK_BACKUP = ORIGIN_URL;
+        const API_ENDPOINT = 'api.php';
 
-        // Hàm đổi trạng thái nút
+        // ============================================================
+        // 🔢 SITE_ID = "verity_" + 8 chữ số ngẫu nhiên
+        // ============================================================
+        function generateSiteId() {
+            // Sinh số 8 chữ số: 10.000.000 → 99.999.999
+            const randomNum = Math.floor(10000000 + Math.random() * 90000000);
+            return 'verity_' + randomNum;
+        }
+
+        function initSiteId() {
+            const url  = new URL(window.location.href);
+            let siteId = url.searchParams.get('site_id');
+
+            // 1) Nếu URL đã có ?site_id=verity_xxx → dùng luôn
+            if (siteId && /^verity_\d{8}$/.test(siteId)) {
+                sessionStorage.setItem('site_id', siteId);
+                badge.textContent = '🔖 ' + siteId;
+                return siteId;
+            }
+
+            // 2) Nếu sessionStorage đã có → dùng lại (F5 không đổi)
+            siteId = sessionStorage.getItem('site_id');
+            if (siteId && /^verity_\d{8}$/.test(siteId)) {
+                if (!url.searchParams.has('site_id')) {
+                    url.searchParams.set('site_id', siteId);
+                    window.history.replaceState({}, '', url.toString());
+                }
+                badge.textContent = '🔖 ' + siteId;
+                return siteId;
+            }
+
+            // 3) Chưa có gì → sinh mới
+            siteId = generateSiteId();
+            url.searchParams.set('site_id', siteId);
+            window.history.replaceState({}, '', url.toString());
+            sessionStorage.setItem('site_id', siteId);
+            badge.textContent = '🔖 ' + siteId;
+            return siteId;
+        }
+
+        // Khởi tạo site_id NGAY khi trang load
+        const SITE_ID = initSiteId();
+        console.log('[site_id]', SITE_ID);
+
+        // ============================================================
+        // 🛡️ TURNSTILE
+        // ============================================================
+        let turnstileToken = null;
+
+        window.onTurnstileSuccess = function(token) {
+            turnstileToken = token;
+            btn.disabled = false;
+            btn.innerHTML = `
+                <svg xmlns="http://www.w3.org/2000/svg"
+                     width="24" height="24" viewBox="0 0 24 24"
+                     fill="none" stroke="currentColor" stroke-width="2"
+                     stroke-linecap="round" stroke-linejoin="round"
+                     class="btn-icon">
+                    <path d="M9 17H7A5 5 0 0 1 7 7h2"/>
+                    <path d="M15 7h2a5 5 0 1 1 0 10h-2"/>
+                    <line x1="8" x2="16" y1="12" y2="12"/>
+                </svg>
+                <span class="btn-text">VƯỢT LINK NHẬN FILE</span>`;
+            hint.textContent = '';
+        };
+
+        window.onTurnstileExpired = function() {
+            turnstileToken = null;
+            btn.disabled = true;
+            btn.innerHTML = `<span class="btn-text">VUI LÒNG XÁC MINH</span>`;
+            hint.textContent = '⏰ Mã xác minh đã hết hạn, vui lòng xác minh lại.';
+        };
+
+        window.onTurnstileError = function(code) {
+            turnstileToken = null;
+            btn.disabled = true;
+            btn.innerHTML = `<span class="btn-text">VUI LÒNG XÁC MINH</span>`;
+            hint.textContent = '⚠️ Lỗi xác minh: ' + code;
+        };
+
+        function resetTurnstile() {
+            if (window.turnstile) window.turnstile.reset();
+            turnstileToken = null;
+            btn.disabled = true;
+        }
+
         function setLoading(on) {
             btn.disabled = on;
             if (on) {
-                btn.innerHTML = `
-                    <span class="spinner"></span>
-                    <span class="btn-text">Đang tạo link...</span>`;
+                btn.innerHTML = `<span class="spinner"></span><span class="btn-text">ĐANG XỬ LÝ...</span>`;
             } else {
-                btn.innerHTML = `
-                    <svg xmlns="http://www.w3.org/2000/svg"
-                         width="24" height="24" viewBox="0 0 24 24"
-                         fill="none" stroke="currentColor" stroke-width="2"
-                         stroke-linecap="round" stroke-linejoin="round"
-                         class="btn-icon">
-                        <path d="M9 17H7A5 5 0 0 1 7 7h2"/>
-                        <path d="M15 7h2a5 5 0 1 1 0 10h-2"/>
-                        <line x1="8" x2="16" y1="12" y2="12"/>
-                    </svg>
-                    <span class="btn-text">Vượt Link Tải Ngay</span>`;
+                if (turnstileToken) {
+                    btn.innerHTML = `
+                        <svg xmlns="http://www.w3.org/2000/svg"
+                             width="24" height="24" viewBox="0 0 24 24"
+                             fill="none" stroke="currentColor" stroke-width="2"
+                             stroke-linecap="round" stroke-linejoin="round"
+                             class="btn-icon">
+                            <path d="M9 17H7A5 5 0 0 1 7 7h2"/>
+                            <path d="M15 7h2a5 5 0 1 1 0 10h-2"/>
+                            <line x1="8" x2="16" y1="12" y2="12"/>
+                        </svg>
+                        <span class="btn-text">VƯỢT LINK NHẬN FILE</span>`;
+                } else {
+                    btn.innerHTML = `<span class="btn-text">VUI LÒNG XÁC MINH</span>`;
+                }
             }
         }
 
+        // ============================================================
+        // 🚀 XỬ LÝ CLICK
+        // ============================================================
         btn.addEventListener('click', async () => {
+            if (!turnstileToken) {
+                hint.textContent = '⚠️ Vui lòng xác minh trước khi vượt link.';
+                return;
+            }
+
             setLoading(true);
             resultDiv.innerHTML = '';
+            hint.textContent = '';
 
             try {
-                const res = await fetch('api.php', {
+                const res = await fetch(API_ENDPOINT, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
-                        url: ORIGIN_URL,
-                        backup: LINK_BACKUP
+                        url:      ORIGIN_URL,
+                        backup:   LINK_BACKUP,
+                        cf_token: turnstileToken,
+                        site_id:  SITE_ID       // 🔢 Gửi kèm site_id
                     })
                 });
 
@@ -232,20 +389,18 @@
                                     <polyline points="7 10 12 15 17 10"/>
                                     <line x1="12" x2="12" y1="15" y2="3"/>
                                 </svg>
-                                Nhấn để tải APK
+                                NHẬN FILE NGAY
                             </a>
                             <div class="raw">${data.shortLink}</div>
                         </div>`;
                 } else {
-                    resultDiv.innerHTML = `
-                        <div class="error-box">
-                            ❌ ${data.error || 'Không thể tạo link. Vui lòng thử lại.'}
-                        </div>`;
+                    resultDiv.innerHTML = `<div class="error-box">❌ ${data.error || 'Không thể tạo link. Vui lòng thử lại.'}</div>`;
                 }
             } catch (err) {
                 console.error(err);
                 resultDiv.innerHTML = `<div class="error-box">❌ Lỗi kết nối máy chủ. Vui lòng thử lại.</div>`;
             } finally {
+                resetTurnstile();
                 setLoading(false);
             }
         });
