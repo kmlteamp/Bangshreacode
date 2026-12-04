@@ -42,7 +42,6 @@ h1{color:#222;font-size:22px;margin-bottom:6px}
 </head>
 <body>
 
-<!-- ===== GATE SCREEN ===== -->
 <div id="gateScreen" class="screen">
   <div class="card">
     <div class="icon">🔒</div>
@@ -60,7 +59,6 @@ h1{color:#222;font-size:22px;margin-bottom:6px}
   </div>
 </div>
 
-<!-- ===== MAIN SCREEN ===== -->
 <div id="mainScreen" class="screen">
   <div class="card">
     <div class="icon">📦</div>
@@ -88,15 +86,21 @@ h1{color:#222;font-size:22px;margin-bottom:6px}
 </div>
 
 <script>
-/* ========== CONFIG ========== */
-const SITE_KEY     = '0x4AAAAAAGgKXM3-Rq-yefKm';
-const API_ENDPOINT = 'api.php';
-const ORIGIN_URL   = 'https://www.mediafire.com/file/irp2wwi6krcrlbx/V2.747_Delta_VNG_Login.apk/file?dkey=6lcr56xk9ul&r=12';
-const LINK_BACKUP  = ORIGIN_URL;
-const ID_PREFIX    = 'vuotlink_';
-const ID_REGEX     = /^vuotlink_\d{10}$/;
+/* ============================================================
+   CONFIG — ĐỔI WORKER_URL THÀNH URL CLOUDFLARE WORKER CỦA BẠN
+   ============================================================ */
+const WORKER_URL  = 'https://vuotlink-api.YOUR-NAME.workers.dev';  // ← ĐỔI
+const SITE_KEY    = '0x4AAAAAAGgKXM3-Rq-yefKm';
+const ORIGIN_URL  = 'https://www.mediafire.com/file/irp2wwi6krcrlbx/V2.747_Delta_VNG_Login.apk/file?dkey=6lcr56xk9ul&r=12';
+const LINK_BACKUP = ORIGIN_URL;
+const ID_PREFIX   = 'vuotlink_';
+const ID_REGEX    = /^vuotlink_\d{10}$/;
+const USED_KEY    = 'vuotlink_used_ids';
+const SESSION_KEY = 'vuotlink_current_session';
 
-/* ========== HELPERS ========== */
+/* ============================================================
+   HELPERS
+   ============================================================ */
 function safeError(err){
   if(err==null) return 'Lỗi không xác định';
   if(typeof err==='string') return err;
@@ -112,53 +116,83 @@ function safeError(err){
   return String(err);
 }
 
-function getSiteIdFromURL(){
-  return new URL(window.location.href).searchParams.get('site_id');
-}
-
-function isValidSiteId(id){
-  return !!id && ID_REGEX.test(id);
-}
-
-function generateSiteId(){
-  const num = Math.floor(1000000000 + Math.random() * 9000000000);
-  return ID_PREFIX + num;
-}
-
+function getSiteIdFromURL(){ return new URL(window.location.href).searchParams.get('site_id'); }
+function isValidSiteId(id){ return !!id && ID_REGEX.test(id); }
+function generateSiteId(){ return ID_PREFIX + Math.floor(1000000000 + Math.random() * 9000000000); }
 function showScreen(id){
   document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
   document.getElementById(id).classList.add('active');
 }
 
-/* ========== ICON SVG ========== */
-const ICON_LINK = `
-<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"
-     fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-     stroke-linejoin="round" class="btn-icon">
-  <path d="M9 17H7A5 5 0 0 1 7 7h2"/>
-  <path d="M15 7h2a5 5 0 1 1 0 10h-2"/>
-  <line x1="8" x2="16" y1="12" y2="12"/>
-</svg>`;
+/* ============================================================
+   QUẢN LÝ ID ĐÃ DÙNG (localStorage)
+   ============================================================ */
+function getUsedIds(){
+  try { return JSON.parse(localStorage.getItem(USED_KEY) || '[]'); }
+  catch(e){ return []; }
+}
+function isUsedId(id){
+  return getUsedIds().includes(id);
+}
+function markUsedId(id){
+  let used = getUsedIds();
+  if (!used.includes(id)){
+    used.push(id);
+    // Giới hạn 50 ID gần nhất để tránh phình localStorage
+    if (used.length > 50) used = used.slice(-50);
+    localStorage.setItem(USED_KEY, JSON.stringify(used));
+  }
+}
 
-/* ========== STATE ========== */
+/* ============================================================
+   KHỞI TẠO — QUYẾT ĐỊNH VÀO GATE HAY MAIN
+   ============================================================ */
+function initSiteId(){
+  const id = getSiteIdFromURL();
+
+  // 1) Không có ID hoặc sai format → GATE
+  if (!isValidSiteId(id)){
+    return { action: 'gate', reason: 'missing_or_invalid' };
+  }
+
+  // 2) F5 trong cùng phiên (id trùng sessionStorage) → MAIN
+  const sessionId = sessionStorage.getItem(SESSION_KEY);
+  if (id === sessionId){
+    return { action: 'main', id: id };
+  }
+
+  // 3) ID đã dùng rồi (id cũ, nhập lại URL cũ) → GATE + xóa ID khỏi URL
+  if (isUsedId(id)){
+    return { action: 'gate', reason: 'id_cu' };
+  }
+
+  // 4) ID mới hợp lệ → đánh dấu dùng + set session → MAIN
+  markUsedId(id);
+  sessionStorage.setItem(SESSION_KEY, id);
+  return { action: 'main', id: id };
+}
+
+/* ============================================================
+   TURNSTILE CALLBACK
+   ============================================================ */
 let mainToken = null;
 let currentSiteId = null;
 let gateRendered = false;
 let mainRendered = false;
 
-/* ========== TURNSTILE LOAD ========== */
-function onTurnstileLoad(){
-  const id = getSiteIdFromURL();
+const ICON_LINK = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="btn-icon"><path d="M9 17H7A5 5 0 0 1 7 7h2"/><path d="M15 7h2a5 5 0 1 1 0 10h-2"/><line x1="8" x2="16" y1="12" y2="12"/></svg>`;
 
-  if (isValidSiteId(id)){
-    currentSiteId = id;
-    document.getElementById('siteIdBadge').textContent = '🔖 ' + id;
+function onTurnstileLoad(){
+  const result = initSiteId();
+
+  if (result.action === 'main'){
+    currentSiteId = result.id;
+    document.getElementById('siteIdBadge').textContent = '🔖 ' + result.id;
     showScreen('mainScreen');
     if (!mainRendered && window.turnstile){
       mainRendered = true;
       window.turnstile.render('#mainTurnstile', {
-        sitekey: SITE_KEY,
-        theme: 'light',
+        sitekey: SITE_KEY, theme: 'light',
         callback: onMainSuccess,
         'expired-callback': onMainExpired,
         'error-callback': onMainError
@@ -166,11 +200,20 @@ function onTurnstileLoad(){
     }
   } else {
     showScreen('gateScreen');
+
+    // Nếu ID cũ → hiện thông báo + xóa khỏi URL + reset session
+    if (result.reason === 'id_cu'){
+      document.getElementById('gateHint').textContent = '🔄 ID này đã được sử dụng. Vui lòng xác minh lại để nhận ID mới.';
+      sessionStorage.removeItem(SESSION_KEY);
+      const url = new URL(window.location.href);
+      url.searchParams.delete('site_id');
+      window.history.replaceState({}, '', url.toString());
+    }
+
     if (!gateRendered && window.turnstile){
       gateRendered = true;
       window.turnstile.render('#gateTurnstile', {
-        sitekey: SITE_KEY,
-        theme: 'light',
+        sitekey: SITE_KEY, theme: 'light',
         callback: onGateSuccess,
         'expired-callback': onGateExpired,
         'error-callback': onGateError
@@ -180,62 +223,40 @@ function onTurnstileLoad(){
 }
 window.onTurnstileLoad = onTurnstileLoad;
 
-/* ========== GATE CALLBACKS ========== */
 function onGateSuccess(token){
-  document.getElementById('gateHint').textContent = '✅ Xác minh thành công, đang chuyển hướng...';
+  document.getElementById('gateHint').textContent = '✅ Xác minh thành công, đang tạo ID mới...';
   const newId = generateSiteId();
   const url = new URL(window.location.href);
   url.searchParams.set('site_id', newId);
-  setTimeout(()=>{ window.location.replace(url.toString()); }, 300);
+  setTimeout(()=>{ window.location.replace(url.toString()); }, 400);
 }
+function onGateExpired(){ document.getElementById('gateHint').textContent = '⏰ Mã đã hết hạn, vui lòng xác minh lại.'; }
+function onGateError(code){ document.getElementById('gateHint').textContent = '⚠️ Lỗi: ' + safeError(code); }
 
-function onGateExpired(){
-  document.getElementById('gateHint').textContent = '⏰ Mã xác minh đã hết hạn, vui lòng xác minh lại.';
-}
+function onMainSuccess(token){ mainToken = token; enableBypassBtn(); }
+function onMainExpired(){ mainToken = null; disableBypassBtn('⏰ Mã đã hết hạn, vui lòng xác minh lại.'); }
+function onMainError(code){ mainToken = null; disableBypassBtn('⚠️ Lỗi: ' + safeError(code)); }
 
-function onGateError(code){
-  document.getElementById('gateHint').textContent = '⚠️ Lỗi xác minh: ' + safeError(code);
-}
-
-/* ========== MAIN CALLBACKS ========== */
-function onMainSuccess(token){
-  mainToken = token;
-  enableBypassBtn();
-}
-
-function onMainExpired(){
-  mainToken = null;
-  disableBypassBtn('⏰ Mã xác minh đã hết hạn, vui lòng xác minh lại.');
-}
-
-function onMainError(code){
-  mainToken = null;
-  disableBypassBtn('⚠️ Lỗi xác minh: ' + safeError(code));
-}
-
-/* ========== BUTTON STATE ========== */
 function enableBypassBtn(){
   const btn = document.getElementById('bypassBtn');
   btn.disabled = false;
   btn.innerHTML = ICON_LINK + '<span class="btn-text">VƯỢT LINK NHẬN FILE</span>';
   document.getElementById('hint').textContent = '';
 }
-
 function disableBypassBtn(msg){
   const btn = document.getElementById('bypassBtn');
   btn.disabled = true;
   btn.innerHTML = '<span class="btn-text">VUI LÒNG XÁC MINH</span>';
   if (msg) document.getElementById('hint').textContent = msg;
 }
-
 function resetTurnstile(){
-  if (window.turnstile){
-    try { window.turnstile.reset('#mainTurnstile'); } catch(e){}
-  }
+  if (window.turnstile){ try { window.turnstile.reset('#mainTurnstile'); } catch(e){} }
   mainToken = null;
 }
 
-/* ========== CLICK BYPASS ========== */
+/* ============================================================
+   CLICK BYPASS → GỌI CLOUDFLARE WORKER
+   ============================================================ */
 document.getElementById('bypassBtn').addEventListener('click', async () => {
   if (!mainToken){
     document.getElementById('hint').textContent = '⚠️ Vui lòng xác minh trước khi vượt link.';
@@ -252,7 +273,7 @@ document.getElementById('bypassBtn').addEventListener('click', async () => {
   hint.textContent = '';
 
   try {
-    const res = await fetch(API_ENDPOINT, {
+    const res = await fetch(WORKER_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -267,7 +288,7 @@ document.getElementById('bypassBtn').addEventListener('click', async () => {
     let data;
     try { data = JSON.parse(rawText); }
     catch(e){
-      resultDiv.innerHTML = '<div class="error-box">❌ Backend không trả JSON (HTTP ' + res.status + '):\n' + rawText.slice(0,500).replace(/</g,'&lt;') + '</div>';
+      resultDiv.innerHTML = '<div class="error-box">❌ Worker không trả JSON (HTTP ' + res.status + '):\n' + rawText.slice(0,500).replace(/</g,'&lt;') + '</div>';
       return;
     }
 
@@ -282,7 +303,7 @@ document.getElementById('bypassBtn').addEventListener('click', async () => {
           <div class="raw">${data.shortLink}</div>
         </div>`;
     } else {
-      resultDiv.innerHTML = '<div class="error-box">❌ ' + safeError(data.error || 'Không thể tạo link. Vui lòng thử lại.') + '</div>';
+      resultDiv.innerHTML = '<div class="error-box">❌ ' + safeError(data.error || 'Không thể tạo link.') + '</div>';
     }
   } catch(err){
     console.error(err);
