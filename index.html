@@ -42,7 +42,7 @@ h1{color:#222;font-size:22px;margin-bottom:6px}
 </head>
 <body>
 
-<!-- ===== GATE SCREEN (chặn bot, chưa vào web) ===== -->
+<!-- ===== GATE SCREEN ===== -->
 <div id="gateScreen" class="screen">
   <div class="card">
     <div class="icon">🔒</div>
@@ -60,7 +60,7 @@ h1{color:#222;font-size:22px;margin-bottom:6px}
   </div>
 </div>
 
-<!-- ===== MAIN SCREEN (giao diện vượt link) ===== -->
+<!-- ===== MAIN SCREEN ===== -->
 <div id="mainScreen" class="screen">
   <div class="card">
     <div class="icon">📦</div>
@@ -121,7 +121,6 @@ function isValidSiteId(id){
 }
 
 function generateSiteId(){
-  // 10 chữ số ngẫu nhiên
   const num = Math.floor(1000000000 + Math.random() * 9000000000);
   return ID_PREFIX + num;
 }
@@ -144,44 +143,49 @@ const ICON_LINK = `
 /* ========== STATE ========== */
 let mainToken = null;
 let currentSiteId = null;
+let gateRendered = false;
+let mainRendered = false;
 
 /* ========== TURNSTILE LOAD ========== */
 function onTurnstileLoad(){
   const id = getSiteIdFromURL();
 
   if (isValidSiteId(id)){
-    // Đã có site_id hợp lệ → vào THẲNG main
     currentSiteId = id;
     document.getElementById('siteIdBadge').textContent = '🔖 ' + id;
     showScreen('mainScreen');
-    window.turnstile.render('#mainTurnstile', {
-      sitekey: SITE_KEY,
-      theme: 'light',
-      callback: onMainSuccess,
-      'expired-callback': onMainExpired,
-      'error-callback': onMainError
-    });
+    if (!mainRendered && window.turnstile){
+      mainRendered = true;
+      window.turnstile.render('#mainTurnstile', {
+        sitekey: SITE_KEY,
+        theme: 'light',
+        callback: onMainSuccess,
+        'expired-callback': onMainExpired,
+        'error-callback': onMainError
+      });
+    }
   } else {
-    // site_id sai/thiếu → GATE trước
     showScreen('gateScreen');
-    window.turnstile.render('#gateTurnstile', {
-      sitekey: SITE_KEY,
-      theme: 'light',
-      callback: onGateSuccess,
-      'expired-callback': onGateExpired,
-      'error-callback': onGateError
-    });
+    if (!gateRendered && window.turnstile){
+      gateRendered = true;
+      window.turnstile.render('#gateTurnstile', {
+        sitekey: SITE_KEY,
+        theme: 'light',
+        callback: onGateSuccess,
+        'expired-callback': onGateExpired,
+        'error-callback': onGateError
+      });
+    }
   }
 }
+window.onTurnstileLoad = onTurnstileLoad;
 
 /* ========== GATE CALLBACKS ========== */
 function onGateSuccess(token){
   document.getElementById('gateHint').textContent = '✅ Xác minh thành công, đang chuyển hướng...';
-  // Sinh site_id mới 10 số → redirect
   const newId = generateSiteId();
   const url = new URL(window.location.href);
   url.searchParams.set('site_id', newId);
-  // Chờ 300ms cho user thấy thông báo rồi chuyển
   setTimeout(()=>{ window.location.replace(url.toString()); }, 300);
 }
 
@@ -263,7 +267,7 @@ document.getElementById('bypassBtn').addEventListener('click', async () => {
     let data;
     try { data = JSON.parse(rawText); }
     catch(e){
-      resultDiv.innerHTML = '<div class="error-box">❌ Backend không trả JSON hợp lệ (HTTP ' + res.status + '):\n' + rawText.slice(0,500).replace(/</g,'&lt;') + '</div>';
+      resultDiv.innerHTML = '<div class="error-box">❌ Backend không trả JSON (HTTP ' + res.status + '):\n' + rawText.slice(0,500).replace(/</g,'&lt;') + '</div>';
       return;
     }
 
