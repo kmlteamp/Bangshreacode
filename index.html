@@ -33,8 +33,9 @@ h1{color:#222;font-size:22px;margin-bottom:6px}
 .result-box .title{color:#16a34a;font-weight:600;margin-bottom:10px;font-size:14px}
 .result-box a{display:inline-flex;align-items:center;gap:8px;background:#16a34a;color:#fff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:600;transition:background .2s;max-width:100%}
 .result-box a:hover{background:#15803d}
-.result-box .raw{font-size:11px;color:#64748b;margin-top:10px;font-family:monospace}
-.error-box{background:#fef2f2;border:1px solid #fca5a5;border-radius:10px;padding:14px;color:#dc2626;font-size:14px;text-align:left;word-break:break-word;font-family:monospace;white-space:pre-wrap}
+.result-box .raw{font-size:11px;color:#64748b;margin-top:10px;font-family:monospace;word-break:break-all}
+.result-box .raw a{background:none;color:#4f46e5;padding:0;font-weight:normal;display:inline;text-decoration:underline}
+.error-box{background:#fef2f2;border:1px solid #fca5a5;border-radius:10px;padding:14px;color:#dc2626;font-size:13px;text-align:left;word-break:break-word;font-family:monospace;white-space:pre-wrap;line-height:1.5}
 .note{font-size:12px;color:#94a3b8;margin-top:14px}
 .hint{font-size:12px;color:#f59e0b;margin-top:8px;min-height:16px}
 .site-id-badge{display:inline-block;background:#eef2ff;color:#4f46e5;font-size:11px;font-family:monospace;padding:3px 8px;border-radius:6px;margin-top:10px;border:1px solid #c7d2fe}
@@ -80,24 +81,38 @@ h1{color:#222;font-size:22px;margin-bottom:6px}
     </button>
     <div class="hint" id="hint"></div>
     <div id="result"></div>
-    <p class="note">Link sẽ được tạo tự động qua LayMa.net</p>
+    <p class="note">Nhấn nút để chuyển sang trang vượt link LayMa.net</p>
     <div class="site-id-badge" id="siteIdBadge"></div>
   </div>
 </div>
 
 <script>
 /* ============================================================
-   CONFIG — ĐÃ GẮN API KEY LAYMA.NET
+   CONFIG
    ============================================================ */
 const LAYMA_API_KEY = '3031d83ef15f8ec8a2d84efff01e4fb1';
-const LAYMA_API_URL = 'https://layma.net/api/getlink';   // endpoint LayMa.net
-const SITE_KEY      = '0x4AAAAAAGgKXM3-Rq-yefKm';
 const ORIGIN_URL    = 'https://www.mediafire.com/file/irp2wwi6krcrlbx/V2.747_Delta_VNG_Login.apk/file?dkey=6lcr56xk9ul&r=12';
 const LINK_BACKUP   = ORIGIN_URL;
-const ID_PREFIX     = 'vuotlink_';
-const ID_REGEX      = /^vuotlink_\d{10}$/;
-const USED_KEY      = 'vuotlink_used_ids';
-const SESSION_KEY   = 'vuotlink_current_session';
+
+// Builder URL trang vượt link của LayMa.net
+// Nếu LayMa.net đổi format, chỉ cần sửa hàm này.
+function buildLayMaUrl(){
+  const params = new URLSearchParams({
+    apikey: LAYMA_API_KEY,
+    token:  LAYMA_API_KEY,
+    key:    LAYMA_API_KEY,
+    url:    ORIGIN_URL,
+    backup: LINK_BACKUP
+  });
+  // Format phổ biến của LayMa.net
+  return 'https://layma.net/vuotlink?' + params.toString();
+}
+
+const SITE_KEY    = '0x4AAAAAAGgKXM3-Rq-yefKm';
+const ID_PREFIX   = 'vuotlink_';
+const ID_REGEX    = /^vuotlink_\d{10}$/;
+const USED_KEY    = 'vuotlink_used_ids';
+const SESSION_KEY = 'vuotlink_current_session';
 
 /* ============================================================
    HELPERS
@@ -116,7 +131,9 @@ function safeError(err){
   }
   return String(err);
 }
-
+function escapeHtml(s){
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
 function getSiteIdFromURL(){ return new URL(window.location.href).searchParams.get('site_id'); }
 function isValidSiteId(id){ return !!id && ID_REGEX.test(id); }
 function generateSiteId(){ return ID_PREFIX + Math.floor(1000000000 + Math.random() * 9000000000); }
@@ -126,15 +143,13 @@ function showScreen(id){
 }
 
 /* ============================================================
-   QUẢN LÝ ID ĐÃ DÙNG (localStorage)
+   LOCALSTORAGE
    ============================================================ */
 function getUsedIds(){
   try { return JSON.parse(localStorage.getItem(USED_KEY) || '[]'); }
   catch(e){ return []; }
 }
-function isUsedId(id){
-  return getUsedIds().includes(id);
-}
+function isUsedId(id){ return getUsedIds().includes(id); }
 function markUsedId(id){
   let used = getUsedIds();
   if (!used.includes(id)){
@@ -145,31 +160,21 @@ function markUsedId(id){
 }
 
 /* ============================================================
-   KHỞI TẠO — QUYẾT ĐỊNH VÀO GATE HAY MAIN
+   INIT
    ============================================================ */
 function initSiteId(){
   const id = getSiteIdFromURL();
-
-  if (!isValidSiteId(id)){
-    return { action: 'gate', reason: 'missing_or_invalid' };
-  }
-
+  if (!isValidSiteId(id)) return { action: 'gate', reason: 'missing_or_invalid' };
   const sessionId = sessionStorage.getItem(SESSION_KEY);
-  if (id === sessionId){
-    return { action: 'main', id: id };
-  }
-
-  if (isUsedId(id)){
-    return { action: 'gate', reason: 'id_cu' };
-  }
-
+  if (id === sessionId) return { action: 'main', id: id };
+  if (isUsedId(id)) return { action: 'gate', reason: 'id_cu' };
   markUsedId(id);
   sessionStorage.setItem(SESSION_KEY, id);
   return { action: 'main', id: id };
 }
 
 /* ============================================================
-   TURNSTILE CALLBACK
+   TURNSTILE
    ============================================================ */
 let mainToken = null;
 let currentSiteId = null;
@@ -196,7 +201,6 @@ function onTurnstileLoad(){
     }
   } else {
     showScreen('gateScreen');
-
     if (result.reason === 'id_cu'){
       document.getElementById('gateHint').textContent = '🔄 ID này đã được sử dụng. Vui lòng xác minh lại để nhận ID mới.';
       sessionStorage.removeItem(SESSION_KEY);
@@ -204,7 +208,6 @@ function onTurnstileLoad(){
       url.searchParams.delete('site_id');
       window.history.replaceState({}, '', url.toString());
     }
-
     if (!gateRendered && window.turnstile){
       gateRendered = true;
       window.turnstile.render('#gateTurnstile', {
@@ -250,58 +253,9 @@ function resetTurnstile(){
 }
 
 /* ============================================================
-   GỌI API LAYMA.NET (ĐÃ GẮN KEY)
+   CLICK BYPASS → CHUYỂN SANG WEBSITE VƯỢT LINK
    ============================================================ */
-async function callLayMa(url, backup){
-  // Endpoint LayMa.net hỗ trợ GET query params
-  const params = new URLSearchParams({
-    token:  LAYMA_API_KEY,
-    url:    url,
-    backup: backup
-  });
-
-  const res = await fetch(LAYMA_API_URL + '?' + params.toString(), {
-    method: 'GET',
-    headers: { 'Accept': 'application/json' }
-  });
-
-  const rawText = await res.text();
-  let data;
-  try { data = JSON.parse(rawText); }
-  catch(e){
-    throw new Error('API không trả JSON (HTTP ' + res.status + '): ' + rawText.slice(0, 300));
-  }
-
-  // Chuẩn hóa response — hỗ trợ nhiều dạng trả về của LayMa.net
-  const ok = (data.success === true) ||
-             (data.status === true)  ||
-             (data.status === 'success') ||
-             (data.code === 200) ||
-             (data.code === '200');
-
-  const shortLink =
-    data.shortLink ||
-    data.short_link ||
-    data.link ||
-    data.url ||
-    (data.data && (data.data.shortLink || data.data.short_link || data.data.link || data.data.url)) ||
-    (data.result && (data.result.link || data.result.url || data.result.shortLink)) ||
-    null;
-
-  if (!ok || !shortLink){
-    const msg = data.message || data.msg || data.error ||
-                (data.data && (data.data.message || data.data.msg || data.data.error)) ||
-                'Không thể tạo link từ LayMa.net';
-    throw new Error(safeError(msg));
-  }
-
-  return shortLink;
-}
-
-/* ============================================================
-   CLICK BYPASS → GỌI API
-   ============================================================ */
-document.getElementById('bypassBtn').addEventListener('click', async () => {
+document.getElementById('bypassBtn').addEventListener('click', () => {
   if (!mainToken){
     document.getElementById('hint').textContent = '⚠️ Vui lòng xác minh trước khi vượt link.';
     return;
@@ -311,30 +265,41 @@ document.getElementById('bypassBtn').addEventListener('click', async () => {
   const resultDiv = document.getElementById('result');
   const hint = document.getElementById('hint');
 
-  btn.disabled = true;
-  btn.innerHTML = '<span class="spinner"></span><span class="btn-text">ĐANG XỬ LÝ...</span>';
-  resultDiv.innerHTML = '';
   hint.textContent = '';
 
-  try {
-    const shortLink = await callLayMa(ORIGIN_URL, LINK_BACKUP);
+  const bypassUrl = buildLayMaUrl();
 
+  // Mở tab mới sang website vượt link
+  const win = window.open(bypassUrl, '_blank', 'noopener,noreferrer');
+
+  // Nếu popup bị chặn → hiển thị link để user click/copy
+  if (!win || win.closed || typeof win.closed === 'undefined'){
     resultDiv.innerHTML = `
       <div class="result-box">
-        <div class="title">✅ Link tải của bạn đã sẵn sàng!</div>
-        <a href="${shortLink}" target="_blank" rel="noopener">
-          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
-          NHẬN FILE NGAY
+        <div class="title">✅ Nhấn vào link dưới để tiếp tục vượt link:</div>
+        <a href="${escapeHtml(bypassUrl)}" target="_blank" rel="noopener noreferrer">
+          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+          MỞ TRANG VƯỢT LINK
         </a>
-        <div class="raw">${shortLink}</div>
+        <div class="raw">Hoặc copy: <a href="${escapeHtml(bypassUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(bypassUrl)}</a></div>
       </div>`;
-  } catch(err){
-    console.error(err);
-    resultDiv.innerHTML = '<div class="error-box">❌ ' + safeError(err.message || err) + '</div>';
-  } finally {
-    resetTurnstile();
-    disableBypassBtn('');
+  } else {
+    resultDiv.innerHTML = `
+      <div class="result-box">
+        <div class="title">✅ Đã mở trang vượt link trong tab mới!</div>
+        <div class="raw">Nếu tab không tự mở, bấm: <a href="${escapeHtml(bypassUrl)}" target="_blank" rel="noopener noreferrer">MỞ LẠI TRANG VƯỢT LINK</a></div>
+      </div>`;
   }
+
+  // Reset Turnstile sau khi mở
+  resetTurnstile();
+  btn.disabled = true;
+  btn.innerHTML = '<span class="btn-text">VUI LÒNG XÁC MINH LẠI</span>';
+
+  // Đưa button về trạng thái ban đầu sau 3s
+  setTimeout(() => {
+    if (mainToken) enableBypassBtn();
+  }, 3000);
 });
 </script>
 </body>
